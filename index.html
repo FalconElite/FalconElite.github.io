@@ -493,19 +493,30 @@
         .event-badge.bday { background: linear-gradient(160deg, #ffe27a 0%, #ffb02e 100%); color: #2a1a00; box-shadow: 0 6px 22px rgba(255, 176, 46, 0.5), 0 0 0 1px rgba(255,255,255,0.3) inset; }
         .event-badge.bday::after { background: #ffb02e; }
         .event-badge.bday .bubble-when { background: rgba(0,0,0,0.14); }
+        .event-badge.anniv { background: linear-gradient(160deg, #ffffff 0%, #d9dbff 100%); color: #0b0b10; box-shadow: 0 6px 24px rgba(255,255,255,0.4), 0 0 0 1px rgba(255,255,255,0.5) inset; }
+        .event-badge.anniv::after { background: #e8e9ff; }
+        .event-badge.anniv .bubble-when { background: rgba(0,0,0,0.12); }
 
         /* falling snow / confetti layer (behind the cards) */
         .fall-layer { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; display: none; }
-        body.site-xmas .fall-layer, body.site-bday .fall-layer { display: block; }
+        body.site-xmas .fall-layer, body.site-bday .fall-layer, body.site-anniv .fall-layer { display: block; }
         .fall { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); opacity: var(--o);
             background: #fff; border-radius: 50%; animation: fallDown var(--d) linear var(--l) infinite; will-change: transform; }
         body.site-bday .fall { border-radius: 1px; height: calc(var(--s) * 1.6); background: var(--c); animation-name: fallSpin; }
+        body.site-anniv .fall { top: auto; bottom: -12px; background: var(--c); box-shadow: 0 0 7px var(--c); animation-name: riseUp; }
+        @keyframes riseUp { to { transform: translate3d(var(--dx), -108vh, 0); } }
         @keyframes fallDown { to { transform: translate3d(var(--dx), 108vh, 0); } }
         @keyframes fallSpin { to { transform: translate3d(var(--dx), 108vh, 0) rotate(720deg); } }
 
         /* SEASON INTRO SCENE (sleigh over the rooftops) */
         .season-svg { display: block; width: min(92vw, 520px); height: auto; overflow: hidden; border-radius: 16px; border: 1px solid var(--card-border); background: rgba(255,255,255,0.025); }
-        #introSeason.bday .season-svg { display: none; }
+        #introSeason.bday .season-svg, #introSeason.anniv .season-svg { display: none; }
+        .year-row { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(92vw, 520px); }
+        #introSeason.anniv .year-row { display: flex; }
+        .yr { padding: 8px 7px; border: 1px solid var(--card-border); border-radius: 8px; font-size: 0.7rem; font-weight: 600; letter-spacing: 1px; font-variant-numeric: tabular-nums;
+            color: var(--text-secondary); transition: color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, text-shadow 0.3s ease; }
+        .yr.on { color: #fff; border-color: rgba(255,255,255,0.85); text-shadow: 0 0 10px rgba(255,255,255,0.8); box-shadow: 0 0 14px rgba(255,255,255,0.35), inset 0 0 8px rgba(255,255,255,0.12); }
+        #introSeason.anniv .season-count { margin-top: 18px; }
         .sky-star { fill: #fff; opacity: 0.25; animation: starTw 2.4s ease-in-out infinite; }
         .sky-star:nth-child(2n) { animation-delay: 0.8s; } .sky-star:nth-child(3n) { animation-delay: 1.5s; }
         @keyframes starTw { 50% { opacity: 0.9; } }
@@ -564,6 +575,7 @@
                 <path id="sleighTrail" class="sleigh-trail" d="M -60 175 Q 250 -40 560 150"/>
                 <g id="sleigh" class="sleigh"><path d="M-36 -6 Q-36 2 -28 3 L-8 3 Q-4 3 -3 -3 L-3 -6 Z"/><path d="M-36 -6 L-36 -11 Q-30 -9 -28 -6 Z"/><path d="M-38 7 L-6 7 Q-1 7 0 1 Q1 -3 -2 -3" fill="none" stroke-width="1.4"/><path d="M-25 -6 Q-22 -16 -17 -6 Z"/><circle cx="-21" cy="-14.5" r="2.6"/><path d="M-23.5 -16 L-21 -22 L-18.5 -16 Z"/><path d="M-3 -1 L13 -1" fill="none" stroke-width="0.8"/><ellipse cx="22" cy="0" rx="9" ry="4.5"/><path d="M28 -2 L33 -9 L36 -8 L31 0 Z"/><ellipse cx="35" cy="-10" rx="3.4" ry="2.2"/><path d="M33 -12 L31 -17 M32 -15 L35 -17 M34 -12 L35 -18 M35 -16 L38 -17" fill="none" stroke-width="1"/><path d="M15 3 L10 10 M18 4 L17 11 M27 3 L32 9 M25 4 L26 11" fill="none" stroke-width="1.4" stroke-linecap="round"/><path d="M13 -2 L9 -5" fill="none" stroke-width="1.6" stroke-linecap="round"/></g>
             </svg>
+            <div class="year-row" id="yearRow"></div>
             <div class="season-count" id="seasonCount"></div>
             <div class="season-sub" id="seasonSub"></div>
         </div>
@@ -736,11 +748,20 @@
             const today = Date.UTC(d.year, d.month - 1, d.day);
             const xmas = Date.UTC(d.year, 11, 25), bday = Date.UTC(d.year, 11, 26);
             if (today === bday) return { type: 'bday', days: 0 };
+            // Streak anniversary: Dec 27 (day after the birthday) -> Jan 1 (Jan 1, 2019 was Day 1), yearly
+            const nextJan1 = Date.UTC(d.year + 1, 0, 1);
+            if (today === Date.UTC(d.year, 0, 1)) return { type: 'anniv', days: 0, years: d.year - 2019 };
+            if (today >= Date.UTC(d.year, 11, 27)) return { type: 'anniv', days: Math.round((nextJan1 - today) / 86400000), years: d.year + 1 - 2019 };
             if (today >= Date.UTC(d.year, 11, 1) && today <= xmas) return { type: 'xmas', days: Math.round((xmas - today) / 86400000) };
             return null;
         }
         function eventLabels(ev) {
             if (ev.type === 'bday') return { big: 'HAPPY BIRTHDAY', sub: 'To FalconElite · Dec 26' };
+            if (ev.type === 'anniv') {
+                if (ev.days >= 2) return { big: `${ev.days} DAYS`, sub: `Until ${ev.years} years of daily streaming` };
+                if (ev.days === 1) return { big: 'TOMORROW', sub: `${ev.years} years of daily streaming · Jan 1` };
+                return { big: `${ev.years} YEARS`, sub: 'Daily streaming · Never missed a day' };
+            }
             if (ev.days >= 2) return { big: `${ev.days} DAYS`, sub: 'Until Christmas · Dec 25' };
             if (ev.days === 1) return { big: 'TOMORROW', sub: 'Christmas Day · Dec 25' };
             return { big: 'MERRY CHRISTMAS', sub: 'From the Nest' };
@@ -751,10 +772,23 @@
             b.classList.toggle('is-on', !!ev);
             document.body.classList.toggle('site-xmas', !!ev && ev.type === 'xmas');
             document.body.classList.toggle('site-bday', !!ev && ev.type === 'bday');
+            document.body.classList.toggle('site-anniv', !!ev && ev.type === 'anniv');
             if (!ev) return;
             b.classList.toggle('xmas', ev.type === 'xmas');
             b.classList.toggle('bday', ev.type === 'bday');
-            if (ev.type === 'bday') {
+            b.classList.toggle('anniv', ev.type === 'anniv');
+            if (ev.type === 'anniv') {
+                $('eventBadgeIcon').className = 'fa-solid fa-fire';
+                if (ev.days === 0) {
+                    $('eventBadgeKicker').textContent = `Day ${getStreakCount().toLocaleString()}`;
+                    $('eventBadgeMain').textContent = `${ev.years} Years Daily`;
+                    $('eventBadgeWhen').textContent = 'Never missed';
+                } else {
+                    $('eventBadgeKicker').textContent = 'Since 2019';
+                    $('eventBadgeMain').textContent = `${ev.years} Year Streak`;
+                    $('eventBadgeWhen').textContent = ev.days === 1 ? 'Tomorrow' : `${ev.days} days to go`;
+                }
+            } else if (ev.type === 'bday') {
                 $('eventBadgeKicker').textContent = 'Today is';
                 $('eventBadgeMain').textContent = 'My Birthday!';
                 $('eventBadgeIcon').className = 'fa-solid fa-cake-candles';
@@ -774,12 +808,12 @@
             fallBuilt = type;
             const layer = $('fallLayer');
             layer.textContent = '';
-            const colors = ['#ffffff', '#9146ff', '#ff3b30', '#ffd24a', '#3de0ff'];
+            const colors = type === 'anniv' ? ['#ffffff', '#ffd24a', '#ffffff', '#ffe9a8'] : ['#ffffff', '#9146ff', '#ff3b30', '#ffd24a', '#3de0ff'];
             const n = type === 'bday' ? 34 : 42;
             for (let i = 0; i < n; i++) {
                 const f = document.createElement('span');
                 f.className = 'fall';
-                const size = type === 'bday' ? 4 + Math.random() * 4 : 2 + Math.random() * 3.5;
+                const size = type === 'bday' ? 4 + Math.random() * 4 : type === 'anniv' ? 2 + Math.random() * 2.5 : 2 + Math.random() * 3.5;
                 f.style.cssText = `--x:${(Math.random() * 100).toFixed(1)}%;--s:${size.toFixed(1)}px;--o:${(0.35 + Math.random() * 0.5).toFixed(2)};` +
                     `--d:${(9 + Math.random() * 10).toFixed(1)}s;--l:-${(Math.random() * 18).toFixed(1)}s;--dx:${(Math.random() * 90 - 45).toFixed(0)}px;--c:${colors[i % colors.length]}`;
                 layer.appendChild(f);
@@ -1048,7 +1082,9 @@
             const tOff = tFlash + 1100;
             timers.push(setTimeout(() => welcomeStage.classList.remove('is-on'), tOff));
             timers.push(setTimeout(startSeason, tOff + 100));
-            timers.push(setTimeout(finish, tOff + 100 + (ev.type === 'bday' ? 2600 : FLY_LEAD + FLY_MS + 1500)));
+            const YR_STEP = 240;
+            const hold = ev.type === 'bday' ? 2600 : ev.type === 'anniv' ? 500 + ev.years * YR_STEP + 1900 : FLY_LEAD + FLY_MS + 1500;
+            timers.push(setTimeout(finish, tOff + 100 + hold));
 
             function startSeason() {
                 const labels = eventLabels(ev);
@@ -1057,7 +1093,19 @@
                 seasonStage.classList.toggle('bday', ev.type === 'bday');
                 seasonStage.classList.add('is-on');
                 const flash = $('introFlash2');
-                flash.classList.add(ev.type === 'bday' ? 'gold' : 'warm');
+                flash.classList.add(ev.type === 'xmas' ? 'warm' : 'gold');
+                if (ev.type === 'anniv') {
+                    seasonStage.classList.add('anniv');
+                    const row = $('yearRow');
+                    for (let i = 0; i < ev.years; i++) {
+                        const c = document.createElement('span');
+                        c.className = 'yr'; c.textContent = 2019 + i;
+                        row.appendChild(c);
+                        timers.push(setTimeout(() => c.classList.add('on'), 500 + i * YR_STEP));
+                    }
+                    timers.push(setTimeout(() => { flash.classList.add('go'); seasonStage.classList.add('landed'); }, 500 + ev.years * YR_STEP + 200));
+                    return;
+                }
                 if (ev.type === 'bday') {
                     flash.classList.add('go');
                     seasonStage.classList.add('landed');
