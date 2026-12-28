@@ -710,9 +710,8 @@
 
         // ---------- STREAK ----------
         const MANUAL_OFFSET = 0;
-        // Same math as before: this date counts as Day 1.
-        // If Jan 1, 2019 itself should be Day 1, change this to Date.UTC(2019, 0, 1).
-        const STREAK_DAY_ONE = Date.UTC(2019, 0, 2);
+        // Jan 1, 2019 is Day 1 (the first daily stream).
+        const STREAK_DAY_ONE = Date.UTC(2019, 0, 1);
         const MILESTONE_STEP = 500;
 
         function getMountainDate() {
